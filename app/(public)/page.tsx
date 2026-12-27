@@ -7,7 +7,9 @@ import { createClient } from '@/lib/supabase/server'
 import type { Post, Settings } from '@/lib/types'
 import type { Metadata } from 'next'
 import JsonLd from '@/components/JsonLd'
-import { SITE_URL, SITE_NAME, SITE_TITLE, SITE_DESCRIPTION, PROFILE_IMAGE } from '@/lib/site'
+import { SITE_URL, SITE_NAME, SITE_TITLE, SITE_DESCRIPTION } from '@/lib/site'
+import { getPhotos } from '@/lib/photos'
+import { mergeTexts } from '@/lib/text-fields'
 
 export const revalidate = 60
 
@@ -41,7 +43,9 @@ async function getSettings(): Promise<Settings | null> {
 }
 
 export default async function HomePage() {
-  const [posts, settings] = await Promise.all([getRecentPosts(), getSettings()])
+  const [posts, settings, photos] = await Promise.all([getRecentPosts(), getSettings(), getPhotos()])
+
+  const texts = mergeTexts(settings?.site_texts)
 
   const websiteSchema = {
     '@context': 'https://schema.org',
@@ -57,7 +61,7 @@ export default async function HomePage() {
     '@type': 'ProfessionalService',
     name: SITE_TITLE,
     description: SITE_DESCRIPTION,
-    image: PROFILE_IMAGE,
+    image: photos.hero,
     url: SITE_URL,
     serviceType: 'Psikoterapi',
     areaServed: [
@@ -80,11 +84,11 @@ export default async function HomePage() {
     <>
       <JsonLd data={websiteSchema} />
       <JsonLd data={serviceSchema} />
-      <HeroSection />
-      <AboutSection />
-      <ExpertiseSection />
+      <HeroSection imageUrl={photos.hero} texts={texts} />
+      <AboutSection imageUrl={photos.about} texts={texts} />
+      <ExpertiseSection texts={texts} />
       <BlogPreviewSection posts={posts} />
-      <CtaBand />
+      <CtaBand texts={texts} />
     </>
   )
 }

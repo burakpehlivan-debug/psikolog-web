@@ -3,21 +3,25 @@ import { createClient } from '@/lib/supabase/server'
 import type { Settings } from '@/lib/types'
 import ContactForm from '@/components/public/ContactForm'
 import JsonLd from '@/components/JsonLd'
-import { SITE_URL, SITE_NAME, SITE_TITLE, SITE_DESCRIPTION, PROFILE_IMAGE } from '@/lib/site'
+import { SITE_URL, SITE_NAME, SITE_TITLE, SITE_DESCRIPTION } from '@/lib/site'
+import { getPhotos } from '@/lib/photos'
 
-export const metadata: Metadata = {
-  title: 'İletişim',
-  description: 'Hande Pehlivan ile iletişime geçin — online veya Tuzla\'da yüz yüze seans için randevu talebi, e-posta ya da WhatsApp üzerinden ulaşabilirsiniz.',
-  alternates: { canonical: '/iletisim' },
-  openGraph: {
-    type: 'website',
-    locale: 'tr_TR',
-    siteName: SITE_NAME,
-    title: 'İletişim | Hande Pehlivan',
+export async function generateMetadata(): Promise<Metadata> {
+  const photos = await getPhotos()
+  return {
+    title: 'İletişim',
     description: 'Hande Pehlivan ile iletişime geçin — online veya Tuzla\'da yüz yüze seans için randevu talebi, e-posta ya da WhatsApp üzerinden ulaşabilirsiniz.',
-    url: '/iletisim',
-    images: [PROFILE_IMAGE],
-  },
+    alternates: { canonical: '/iletisim' },
+    openGraph: {
+      type: 'website',
+      locale: 'tr_TR',
+      siteName: SITE_NAME,
+      title: 'İletişim | Hande Pehlivan',
+      description: 'Hande Pehlivan ile iletişime geçin — online veya Tuzla\'da yüz yüze seans için randevu talebi, e-posta ya da WhatsApp üzerinden ulaşabilirsiniz.',
+      url: '/iletisim',
+      images: [photos.hero],
+    },
+  }
 }
 
 async function getSettings(): Promise<Settings | null> {
@@ -31,14 +35,14 @@ async function getSettings(): Promise<Settings | null> {
 }
 
 export default async function IletisimPage() {
-  const settings = await getSettings()
+  const [settings, photos] = await Promise.all([getSettings(), getPhotos()])
 
   const businessSchema = {
     '@context': 'https://schema.org',
     '@type': 'ProfessionalService',
     name: SITE_TITLE,
     description: SITE_DESCRIPTION,
-    image: PROFILE_IMAGE,
+    image: photos.hero,
     url: `${SITE_URL}/iletisim`,
     areaServed: [
       { '@type': 'City', name: 'Tuzla' },

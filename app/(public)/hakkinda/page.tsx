@@ -4,21 +4,25 @@ import RevealOnScroll from '@/components/ui/RevealOnScroll'
 import JsonLd from '@/components/JsonLd'
 import { createClient } from '@/lib/supabase/server'
 import type { Settings } from '@/lib/types'
-import { SITE_URL, SITE_NAME, SITE_DESCRIPTION, PROFILE_IMAGE } from '@/lib/site'
+import { SITE_URL, SITE_NAME, SITE_DESCRIPTION } from '@/lib/site'
+import { getPhotos } from '@/lib/photos'
 
-export const metadata: Metadata = {
-  title: 'Hakkında',
-  description: 'Klinik Psikolog ve Deneyimsel Oyun Terapisti Hande Pehlivan hakkında — uzmanlık alanları, eğitim ve terapi yaklaşımı.',
-  alternates: { canonical: '/hakkinda' },
-  openGraph: {
-    type: 'website',
-    locale: 'tr_TR',
-    siteName: SITE_NAME,
-    title: 'Hakkında | Hande Pehlivan',
+export async function generateMetadata(): Promise<Metadata> {
+  const photos = await getPhotos()
+  return {
+    title: 'Hakkında',
     description: 'Klinik Psikolog ve Deneyimsel Oyun Terapisti Hande Pehlivan hakkında — uzmanlık alanları, eğitim ve terapi yaklaşımı.',
-    url: '/hakkinda',
-    images: [PROFILE_IMAGE],
-  },
+    alternates: { canonical: '/hakkinda' },
+    openGraph: {
+      type: 'website',
+      locale: 'tr_TR',
+      siteName: SITE_NAME,
+      title: 'Hakkında | Hande Pehlivan',
+      description: 'Klinik Psikolog ve Deneyimsel Oyun Terapisti Hande Pehlivan hakkında — uzmanlık alanları, eğitim ve terapi yaklaşımı.',
+      url: '/hakkinda',
+      images: [photos.hero],
+    },
+  }
 }
 
 async function getSettings(): Promise<Settings | null> {
@@ -122,7 +126,7 @@ const internships = [
 ]
 
 export default async function HakkindaPage() {
-  const settings = await getSettings()
+  const [settings, photos] = await Promise.all([getSettings(), getPhotos()])
 
   const personSchema = {
     '@context': 'https://schema.org',
@@ -130,7 +134,7 @@ export default async function HakkindaPage() {
     name: SITE_NAME,
     jobTitle: 'Klinik Psikolog',
     description: SITE_DESCRIPTION,
-    image: PROFILE_IMAGE,
+    image: photos.hero,
     url: `${SITE_URL}/hakkinda`,
     alumniOf: [
       { '@type': 'CollegeOrUniversity', name: 'Beykent Üniversitesi' },

@@ -10,6 +10,8 @@ export default function AdminSidebar({ email }: { email: string }) {
     { href: '/admin', label: 'Dashboard', exact: true },
     { href: '/admin/blog', label: 'Blog Yazıları', exact: false },
     { href: '/admin/randevu', label: 'Randevular', exact: false },
+    { href: '/admin/metinler', label: 'Metinler', exact: false },
+    { href: '/admin/fotograflar', label: 'Fotoğraflar', exact: false },
     { href: '/admin/ayarlar', label: 'Ayarlar', exact: false },
     { href: '/admin/hesap', label: 'Hesap', exact: false },
   ]

@@ -4,7 +4,8 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import JsonLd from '@/components/JsonLd'
-import { SITE_URL, SITE_NAME, PROFILE_IMAGE } from '@/lib/site'
+import { SITE_URL, SITE_NAME } from '@/lib/site'
+import { getPhotos } from '@/lib/photos'
 
 export const revalidate = 60
 
@@ -48,6 +49,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params
   const post = await getPost(slug)
   if (!post) return { title: 'Yazı Bulunamadı' }
+  const photos = await getPhotos()
   return {
     title: post.title,
     description: post.excerpt ?? undefined,
@@ -61,7 +63,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
       url: `/blog/${slug}`,
       publishedTime: post.created_at,
       modifiedTime: post.updated_at,
-      images: [post.cover_image_url ?? PROFILE_IMAGE],
+      images: [post.cover_image_url ?? photos.hero],
     },
   }
 }
@@ -83,13 +85,14 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
   const post = await getPost(slug)
   if (!post) notFound()
   const { prev, next } = await getAdjacentPosts(post.id)
+  const photos = await getPhotos()
 
   const articleSchema = {
     '@context': 'https://schema.org',
     '@type': 'BlogPosting',
     headline: post.title,
     ...(post.excerpt ? { description: post.excerpt } : {}),
-    image: post.cover_image_url ?? PROFILE_IMAGE,
+    image: post.cover_image_url ?? photos.hero,
     datePublished: post.created_at,
     dateModified: post.updated_at,
     ...(post.category ? { articleSection: post.category } : {}),

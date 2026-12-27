@@ -1,7 +1,9 @@
+import { Fragment } from 'react'
 import Link from 'next/link'
+import type { SiteTexts } from '@/lib/text-fields'
 import Image from 'next/image'
 
-export default function HeroSection() {
+export default function HeroSection({ imageUrl, texts }: { imageUrl: string; texts: SiteTexts }) {
   return (
     <section className="min-h-[calc(100vh-72px)] flex items-center relative overflow-hidden">
       {/* Dekoratif arka plan */}
@@ -24,15 +26,20 @@ export default function HeroSection() {
         <div>
           <p className="flex items-center gap-4 font-sans font-light text-[0.85rem] tracking-[0.28em] uppercase text-coffee mb-7">
             <span className="block w-8 h-px bg-coffee-light" />
-            Klinik Psikolog · ONLINE Terapi
+            {texts.heroEyebrow}
           </p>
           <h1 className="text-[clamp(2.9rem,5.2vw,4.5rem)] text-coffee-dark mb-7 leading-[1.14]">
-            Değişim<br />
-            bazen <em className="italic text-coffee">desteğe</em><br />
-            ihtiyaç duyar.
+            {texts.heroTitle.split('\n').map((line, i) => (
+              <Fragment key={i}>
+                {i > 0 && <br />}
+                {line.split(/\*([^*]+)\*/).map((part, j) =>
+                  j % 2 ? <em key={j} className="italic text-coffee">{part}</em> : part
+                )}
+              </Fragment>
+            ))}
           </h1>
           <p className="text-[1.02rem] text-text-soft max-w-[400px] leading-[2] mb-11">
-            Dikkat eksikliği ve hiperaktivite, depresyon, ayrılık kaygısı, sosyal fobi, yaygın kaygı, sınav kaygısı, travma sonrası stres ve takıntı alanlarında güvenli bir terapi ortamı oluşturmak için buradayım.
+            {texts.heroText}
           </p>
           <div className="flex gap-4 flex-wrap">
             <Link
@@ -57,7 +64,7 @@ export default function HeroSection() {
           />
           <div className="relative z-10 w-full aspect-[3/4] bg-beige overflow-hidden">
             <Image
-              src="https://rhknksjslrvlrpewazhe.supabase.co/storage/v1/object/public/blog-images/D8132DC0-F116-4BF8-A1BD-C595AE0F90E8.png"
+              src={imageUrl}
               alt="Hande Pehlivan — Klinik Psikolog"
               fill
               className="object-cover object-top"

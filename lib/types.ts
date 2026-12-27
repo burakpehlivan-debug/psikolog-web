@@ -42,4 +42,7 @@ export interface Settings {
   contact_address: string | null
   instagram_url: string | null
   linkedin_url: string | null
+  hero_image_url: string | null
+  about_image_url: string | null
+  site_texts: Record<string, string>
 }
