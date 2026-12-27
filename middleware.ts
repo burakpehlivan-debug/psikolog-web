@@ -23,11 +23,12 @@ export async function middleware(request: NextRequest) {
     }
   )
 
-  const { data: { user } } = await supabase.auth.getUser()
+  // İmza yerelde doğrulanır; her sayfada Supabase'e gidip gelinmez. Asıl yetki kontrolü requireAdmin'de.
+  const { data: claims } = await supabase.auth.getClaims()
 
   const isAdminRoute = request.nextUrl.pathname.startsWith('/admin')
   const isLoginPage = request.nextUrl.pathname === '/admin/login'
-  const isAdminUser = user?.app_metadata?.role === 'admin'
+  const isAdminUser = claims?.claims.app_metadata?.role === 'admin'
 
   if (isAdminRoute && !isLoginPage && !isAdminUser) {
     return NextResponse.redirect(new URL('/admin/login', request.url))

@@ -4,6 +4,7 @@ import { addDays, today, toIso, weekStart, type Block, type Client, type Session
 import DayView from '@/components/admin/agenda/DayView'
 import Tasks from '@/components/admin/agenda/Tasks'
 import Clients from '@/components/admin/agenda/Clients'
+import Pending from '@/components/admin/agenda/Pending'
 
 export const dynamic = 'force-dynamic'
 
@@ -59,10 +60,11 @@ export default async function AjandaPage({ searchParams }: { searchParams: Promi
           <Link
             key={t.key}
             href={`/admin/ajanda?tab=${t.key}&d=${date}`}
-            className={`rounded-lg py-2.5 text-center text-sm ${tab === t.key ? 'bg-white text-coffee-dark shadow-sm' : 'text-text-soft'}`}
+            className={`relative rounded-lg py-2.5 text-center text-sm ${tab === t.key ? 'bg-white text-coffee-dark shadow-sm' : 'text-text-soft'}`}
           >
             {t.label}
             {t.key === 'isler' && openCount > 0 && <span className="ml-1 text-xs text-coffee">({openCount})</span>}
+            <Pending />
           </Link>
         ))}
       </nav>

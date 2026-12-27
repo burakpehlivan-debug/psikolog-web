@@ -8,6 +8,7 @@ import {
 import { decideRequest, deleteBlock, setSessionFlag } from '@/app/admin/(protected)/ajanda/actions'
 import { AskConfirm, Notice, Pill, cardClass, useAction } from './ui'
 import { BlockSheet, SessionSheet } from './Sheets'
+import Pending from './Pending'
 
 interface Props {
   date: string
@@ -94,10 +95,11 @@ export default function DayView({ date, today, sessions, pending, blocks, client
           const count = list.filter(s => trDate(s.start_datetime) === d).length
           const selected = d === date
           return (
-            <Link key={d} href={link(d)} className={`rounded-xl py-2 text-center ${selected ? 'bg-coffee-dark text-white' : 'bg-white text-text-main'}`}>
+            <Link key={d} href={link(d)} className={`relative rounded-xl py-2 text-center ${selected ? 'bg-coffee-dark text-white' : 'bg-white text-text-main'}`}>
               <span className="block text-[0.7rem] opacity-70">{formatDate(d, { weekday: 'short' })}</span>
               <span className={`block text-base ${d === today && !selected ? 'text-coffee underline' : ''}`}>{Number(d.slice(8))}</span>
               <span className="block text-[0.7rem] h-4 opacity-70">{count || ''}</span>
+              <Pending />
             </Link>
           )
         })}
