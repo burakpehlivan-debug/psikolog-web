@@ -95,7 +95,7 @@ export async function sendNewAppointmentEmail(data: AppointmentEmailData) {
             <table width="100%" cellpadding="0" cellspacing="0" style="margin-top:32px;">
               <tr>
                 <td align="center">
-                  <a href="${process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000'}/admin/randevu"
+                  <a href="${process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000'}/admin/ajanda"
                      style="display:inline-block;background:#4A3728;color:#ffffff;text-decoration:none;padding:12px 32px;border-radius:8px;font-size:14px;">
                     Admin Panelinde İncele
                   </a>

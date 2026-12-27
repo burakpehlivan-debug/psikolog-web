@@ -1,0 +1,10 @@
+{
+  "name": "Hande Ajanda",
+  "short_name": "Ajanda",
+  "start_url": "/admin/ajanda",
+  "scope": "/admin",
+  "display": "standalone",
+  "background_color": "#FAF7F2",
+  "theme_color": "#FAF7F2",
+  "icons": [{ "src": "/apple-icon", "sizes": "180x180", "type": "image/png" }]
+}

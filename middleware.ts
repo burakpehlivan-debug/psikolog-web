@@ -27,13 +27,14 @@ export async function middleware(request: NextRequest) {
 
   const isAdminRoute = request.nextUrl.pathname.startsWith('/admin')
   const isLoginPage = request.nextUrl.pathname === '/admin/login'
+  const isAdminUser = user?.app_metadata?.role === 'admin'
 
-  if (isAdminRoute && !isLoginPage && !user) {
+  if (isAdminRoute && !isLoginPage && !isAdminUser) {
     return NextResponse.redirect(new URL('/admin/login', request.url))
   }
 
-  if (isLoginPage && user) {
-    return NextResponse.redirect(new URL('/admin', request.url))
+  if (isLoginPage && isAdminUser) {
+    return NextResponse.redirect(new URL('/admin/ajanda', request.url))
   }
 
   return supabaseResponse

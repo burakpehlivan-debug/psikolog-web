@@ -1,14 +1,11 @@
 'use server'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { createClient } from '@/lib/supabase/server'
+import { requireAdmin } from '@/lib/auth'
 import { revalidatePath } from 'next/cache'
-import { redirect } from 'next/navigation'
 import { DEFAULT_TEXTS, type TextKey } from '@/lib/text-fields'
 
 export async function saveTexts(values: Record<string, string>): Promise<{ error?: string }> {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) redirect('/admin/login')
+  await requireAdmin()
 
   const site_texts: Record<string, string> = {}
   for (const key of Object.keys(DEFAULT_TEXTS) as TextKey[]) {

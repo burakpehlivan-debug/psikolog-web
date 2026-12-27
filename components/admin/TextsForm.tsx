@@ -56,7 +56,7 @@ export default function TextsForm({ initial }: { initial: SiteTexts }) {
         </fieldset>
       ))}
 
-      <div className="sticky bottom-0 bg-cream py-4 flex items-center gap-4">
+      <div className="sticky bottom-[calc(3.75rem+env(safe-area-inset-bottom))] md:bottom-0 bg-cream py-4 flex items-center gap-4">
         <button
           type="submit"
           disabled={isPending}

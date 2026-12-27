@@ -26,7 +26,7 @@ function TBtn({ onClick, active, title, children, danger }: TBtnProps) {
       type="button"
       title={title}
       onClick={onClick}
-      className="px-2.5 py-1.5 rounded text-sm transition-colors leading-none"
+      className="min-w-10 h-10 md:min-w-0 md:h-auto px-2.5 py-1.5 rounded text-sm transition-colors leading-none"
       style={{
         background: active ? activeBg : 'transparent',
         color: active ? '#fff' : 'var(--color-text-soft)',
@@ -179,7 +179,7 @@ export default function TipTapEditor({ content, onChange }: Props) {
       </div>
 
       {/* ── Editör alanı ── */}
-      <div className="px-6 py-5 tiptap-editor">
+      <div className="px-4 py-4 md:px-6 md:py-5 tiptap-editor">
         <EditorContent editor={editor} />
       </div>
     </div>

@@ -37,6 +37,11 @@ h1, h2, h3, h4 {
   line-height: 1.2;
 }
 
+/* iOS, 16px'ten küçük alana dokununca sayfayı yakınlaştırır. */
+@media (max-width: 767px) {
+  .admin input, .admin select, .admin textarea { font-size: 16px; }
+}
+
 /* Blog yazı içeriği */
 .post-content p {
   margin-bottom: 1.5rem;

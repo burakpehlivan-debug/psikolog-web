@@ -1,6 +1,7 @@
 'use server'
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
+import { requireAdmin } from '@/lib/auth'
 
 const MIN_LENGTH = 12
 
@@ -8,9 +9,9 @@ export async function changePassword(
   _prevState: string | null,
   formData: FormData
 ): Promise<string | null> {
+  const user = await requireAdmin()
+  if (!user.email) redirect('/admin/login')
   const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user?.email) redirect('/admin/login')
 
   const current = formData.get('current_password') as string
   const next = formData.get('new_password') as string
@@ -37,9 +38,8 @@ export async function changePassword(
 }
 
 export async function signOutEverywhere() {
+  await requireAdmin()
   const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) redirect('/admin/login')
 
   await supabase.auth.signOut({ scope: 'global' })
   redirect('/admin/login')

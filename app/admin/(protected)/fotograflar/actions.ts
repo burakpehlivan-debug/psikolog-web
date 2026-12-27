@@ -1,23 +1,16 @@
 'use server'
+import { requireAdmin } from '@/lib/auth'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { createClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
-import { redirect } from 'next/navigation'
 
 const BUCKET = 'blog-images'
 const COLUMNS = { hero: 'hero_image_url', about: 'about_image_url' } as const
 
 export type PhotoSlot = keyof typeof COLUMNS
 
-async function requireAuth() {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) redirect('/admin/login')
-}
-
 // Dosya sunucudan geçmesin diye (Vercel ~4,5 MB sınırı) tarayıcıya imzalı yükleme izni verilir.
 export async function createPhotoUpload(slot: PhotoSlot, extension: string) {
-  await requireAuth()
+  await requireAdmin()
   if (!(slot in COLUMNS) || !['jpg', 'png', 'webp'].includes(extension)) {
     return { error: 'Sadece JPG, PNG veya WEBP yüklenebilir.' }
   }
@@ -29,7 +22,7 @@ export async function createPhotoUpload(slot: PhotoSlot, extension: string) {
 }
 
 export async function savePhoto(slot: PhotoSlot, path: string) {
-  await requireAuth()
+  await requireAdmin()
   if (!(slot in COLUMNS) || !new RegExp(`^site/${slot}-\\d+\\.(jpg|png|webp)$`).test(path)) {
     return { error: 'Geçersiz dosya.' }
   }

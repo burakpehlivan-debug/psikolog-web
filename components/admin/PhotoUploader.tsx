@@ -77,7 +77,7 @@ export default function PhotoUploader({ slot, title, description, currentUrl, as
       <h2 className="font-serif text-coffee-dark mb-1">{title}</h2>
       <p className="text-xs text-text-soft mb-4">{description}</p>
 
-      <div className={`${aspectClass} w-full bg-beige overflow-hidden rounded-lg mb-4`}>
+      <div className={`${aspectClass} w-full max-w-[280px] mx-auto bg-beige overflow-hidden rounded-lg mb-4`}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={preview ?? savedUrl} alt={title} className={`w-full h-full object-cover ${positionClass}`} />
       </div>

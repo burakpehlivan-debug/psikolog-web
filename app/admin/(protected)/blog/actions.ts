@@ -1,20 +1,32 @@
 'use server'
+import { requireAdmin } from '@/lib/auth'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { createClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 
-async function requireAuth() {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) redirect('/admin/login')
+const coverUrl = (formData: FormData) => {
+  const value = String(formData.get('cover_image_url') ?? '')
+  return value.startsWith('https://') ? value : null
+}
+
+// Telefondan büyük fotoğraf yüklenebilsin diye dosya sunucudan geçmez.
+export async function createCoverUpload(extension: string) {
+  await requireAdmin()
+  if (!['jpg', 'png', 'webp', 'gif'].includes(extension)) {
+    return { error: 'Sadece JPG, PNG, WEBP veya GIF yüklenebilir.' }
+  }
+  const storage = createAdminClient().storage.from('blog-images')
+  const path = `covers/${Date.now()}.${extension}`
+  const { data, error } = await storage.createSignedUploadUrl(path)
+  if (error) return { error: error.message }
+  return { path, token: data.token, url: storage.getPublicUrl(path).data.publicUrl }
 }
 
 export async function createPost(
   _prevState: string | null,
   formData: FormData
 ): Promise<string | null> {
-  await requireAuth()
+  await requireAdmin()
   const admin = createAdminClient()
 
   const title = formData.get('title') as string
@@ -24,20 +36,7 @@ export async function createPost(
   const excerpt = (formData.get('excerpt') as string).trim() || null
   const _action = formData.get('_action') as string
   const status: 'draft' | 'published' = _action === 'publish' ? 'published' : 'draft'
-  const coverFile = formData.get('cover_image') as File | null
-
-  let cover_image_url: string | null = null
-  if (coverFile && coverFile.size > 0) {
-    const ext = coverFile.name.split('.').pop() ?? 'jpg'
-    const path = `covers/${Date.now()}.${ext}`
-    const { error: uploadError } = await admin.storage
-      .from('blog-images')
-      .upload(path, coverFile, { upsert: true })
-    if (!uploadError) {
-      const { data: urlData } = admin.storage.from('blog-images').getPublicUrl(path)
-      cover_image_url = urlData.publicUrl
-    }
-  }
+  const cover_image_url = coverUrl(formData)
 
   const { error } = await admin.from('posts').insert({
     title,
@@ -64,7 +63,7 @@ export async function updatePost(
   _prevState: string | null,
   formData: FormData
 ): Promise<string | null> {
-  await requireAuth()
+  await requireAdmin()
   const admin = createAdminClient()
 
   const title = formData.get('title') as string
@@ -74,21 +73,7 @@ export async function updatePost(
   const excerpt = (formData.get('excerpt') as string).trim() || null
   const _action = formData.get('_action') as string
   const status: 'draft' | 'published' = _action === 'publish' ? 'published' : 'draft'
-  const coverFile = formData.get('cover_image') as File | null
-  const existingCoverUrl = (formData.get('existing_cover_url') as string) || null
-
-  let cover_image_url = existingCoverUrl
-  if (coverFile && coverFile.size > 0) {
-    const ext = coverFile.name.split('.').pop() ?? 'jpg'
-    const path = `covers/${Date.now()}.${ext}`
-    const { error: uploadError } = await admin.storage
-      .from('blog-images')
-      .upload(path, coverFile, { upsert: true })
-    if (!uploadError) {
-      const { data: urlData } = admin.storage.from('blog-images').getPublicUrl(path)
-      cover_image_url = urlData.publicUrl
-    }
-  }
+  const cover_image_url = coverUrl(formData)
 
   const { error } = await admin
     .from('posts')
@@ -107,7 +92,7 @@ export async function updatePost(
 }
 
 export async function deletePost(formData: FormData) {
-  await requireAuth()
+  await requireAdmin()
   const id = formData.get('id') as string
   const admin = createAdminClient()
   await admin.from('posts').delete().eq('id', id)
@@ -117,7 +102,7 @@ export async function deletePost(formData: FormData) {
 }
 
 export async function togglePostStatus(formData: FormData) {
-  await requireAuth()
+  await requireAdmin()
   const id = formData.get('id') as string
   const currentStatus = formData.get('status') as string
   const newStatus = currentStatus === 'draft' ? 'published' : 'draft'

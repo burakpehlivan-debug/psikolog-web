@@ -1,20 +1,13 @@
 'use server'
+import { requireAdmin } from '@/lib/auth'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { createClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
-import { redirect } from 'next/navigation'
-
-async function requireAuth() {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) redirect('/admin/login')
-}
 
 export async function saveSettings(
   _prevState: string | null,
   formData: FormData
 ): Promise<string | null> {
-  await requireAuth()
+  await requireAdmin()
   const admin = createAdminClient()
 
   const workingDaysRaw = formData.getAll('working_days') as string[]

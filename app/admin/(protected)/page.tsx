@@ -26,7 +26,7 @@ export default async function AdminDashboard() {
   return (
     <div>
       <div className="flex items-center justify-between mb-8">
-        <h1 className="font-serif text-2xl text-coffee-dark">Dashboard</h1>
+        <h1 className="font-serif text-2xl text-coffee-dark">Özet</h1>
         <Link
           href="/admin/blog/yeni"
           className="bg-coffee-dark text-white text-sm px-5 py-2.5 rounded-lg hover:bg-coffee transition-colors"

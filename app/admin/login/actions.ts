@@ -10,9 +10,14 @@ export async function login(
   const password = formData.get('password') as string
 
   const supabase = await createClient()
-  const { error } = await supabase.auth.signInWithPassword({ email, password })
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password })
 
   if (error) return 'Geçersiz e-posta veya şifre.'
 
-  redirect('/admin')
+  if (data.user?.app_metadata?.role !== 'admin') {
+    await supabase.auth.signOut()
+    return 'Bu hesabın panele erişimi yok.'
+  }
+
+  redirect('/admin/ajanda')
 }

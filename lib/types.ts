@@ -14,7 +14,7 @@ export interface Post {
 export interface Appointment {
   id: string
   name: string
-  phone: string
+  phone: string | null
   email: string | null
   note: string | null
   start_datetime: string

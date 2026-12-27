@@ -2,6 +2,15 @@
 import { useActionState, useState } from 'react'
 import type { Post } from '@/lib/types'
 import TipTapEditor from './TipTapEditor'
+import { createClient } from '@/lib/supabase/client'
+import { createCoverUpload } from '@/app/admin/(protected)/blog/actions'
+
+const COVER_TYPES: Record<string, string> = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'image/gif': 'gif',
+}
 
 type PostAction = (
   prevState: string | null,
@@ -29,7 +38,9 @@ export default function PostForm({ post, action }: Props) {
   const [slug, setSlug] = useState(post?.slug ?? '')
   const [slugEdited, setSlugEdited] = useState(!!post)
   const [content, setContent] = useState(post?.content ?? '')
-  const [coverPreview, setCoverPreview] = useState<string | null>(post?.cover_image_url ?? null)
+  const [coverUrl, setCoverUrl] = useState(post?.cover_image_url ?? '')
+  const [isUploading, setIsUploading] = useState(false)
+  const [uploadError, setUploadError] = useState<string | null>(null)
 
   function handleTitleChange(e: React.ChangeEvent<HTMLInputElement>) {
     if (!slugEdited) setSlug(toSlug(e.target.value))
@@ -40,10 +51,25 @@ export default function PostForm({ post, action }: Props) {
     setSlugEdited(true)
   }
 
-  function handleCoverChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0]
-    if (file) {
-      setCoverPreview(URL.createObjectURL(file))
+  async function handleCoverChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const input = e.target
+    const file = input.files?.[0]
+    if (!file) return
+    setUploadError(null)
+    setIsUploading(true)
+    try {
+      const ticket = await createCoverUpload(COVER_TYPES[file.type] ?? '')
+      if (!ticket.path || !ticket.token) return setUploadError(ticket.error ?? 'Yükleme başlatılamadı.')
+      const { error } = await createClient()
+        .storage.from('blog-images')
+        .uploadToSignedUrl(ticket.path, ticket.token, file, { contentType: file.type })
+      if (error) return setUploadError(error.message)
+      setCoverUrl(ticket.url)
+    } catch {
+      setUploadError('Yükleme başarısız oldu, tekrar deneyin.')
+    } finally {
+      setIsUploading(false)
+      input.value = ''
     }
   }
 
@@ -55,7 +81,7 @@ export default function PostForm({ post, action }: Props) {
     <form action={formAction} encType="multipart/form-data">
       {/* Hidden inputs */}
       <input type="hidden" name="content" value={content} />
-      {post && <input type="hidden" name="existing_cover_url" value={post.cover_image_url ?? ''} />}
+      <input type="hidden" name="cover_image_url" value={coverUrl} />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Sol: ana içerik */}
@@ -131,24 +157,27 @@ export default function PostForm({ post, action }: Props) {
             style={{ boxShadow: 'var(--shadow-card)' }}
           >
             <h3 className="font-serif text-coffee-dark mb-4">Kapak Görseli</h3>
-            {coverPreview && (
+            {coverUrl && (
               <img
-                src={coverPreview}
+                src={coverUrl}
                 alt="Kapak önizleme"
                 className="w-full h-32 object-cover rounded-lg mb-3"
               />
             )}
             <input
-              name="cover_image"
               type="file"
-              accept="image/*"
+              accept={Object.keys(COVER_TYPES).join(',')}
+              disabled={isUploading}
+              aria-label="Kapak görseli seç"
               onChange={handleCoverChange}
               className="w-full text-xs text-text-soft file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:bg-beige file:text-coffee-dark file:cursor-pointer cursor-pointer"
             />
-            {coverPreview && (
+            {isUploading && <p className="mt-2 text-xs text-text-soft">Yükleniyor…</p>}
+            {uploadError && <p className="mt-2 text-xs text-red-600">{uploadError}</p>}
+            {coverUrl && (
               <button
                 type="button"
-                onClick={() => setCoverPreview(null)}
+                onClick={() => setCoverUrl('')}
                 className="mt-2 text-xs text-text-soft hover:text-red-500 transition-colors"
               >
                 Görseli kaldır
@@ -167,7 +196,7 @@ export default function PostForm({ post, action }: Props) {
               type="submit"
               name="_action"
               value="publish"
-              disabled={isPending}
+              disabled={isPending || isUploading}
               className="w-full bg-coffee-dark text-white text-sm py-2.5 rounded-lg hover:bg-coffee transition-colors disabled:opacity-60"
             >
               {isPending ? 'Kaydediliyor…' : 'Yayınla'}
@@ -176,7 +205,7 @@ export default function PostForm({ post, action }: Props) {
               type="submit"
               name="_action"
               value="draft"
-              disabled={isPending}
+              disabled={isPending || isUploading}
               className="w-full border border-beige text-text-soft text-sm py-2.5 rounded-lg hover:bg-beige transition-colors disabled:opacity-60"
             >
               {isPending ? 'Kaydediliyor…' : 'Taslak Kaydet'}
