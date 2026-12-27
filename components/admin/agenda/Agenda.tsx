@@ -5,10 +5,12 @@ import { addDays, parseDate, type Block, type Client, type Session, type Todo } 
 import DayView from './DayView'
 import Tasks from './Tasks'
 import Clients from './Clients'
+import Records from './Records'
 
 const TABS = [
   { key: 'gun', label: 'Ajanda' },
-  { key: 'isler', label: 'Yapılacaklar' },
+  { key: 'kayitlar', label: 'Kayıtlar' },
+  { key: 'isler', label: 'İşler' },
   { key: 'danisanlar', label: 'Danışanlar' },
 ]
 
@@ -55,10 +57,10 @@ export default function Agenda({ today, from, to, sessions, pending, blocks, cli
 
   return (
     <div className="max-w-xl mx-auto">
-      <nav className="relative grid grid-cols-3 rounded-2xl bg-beige/70 p-1 mb-4">
+      <nav className="relative grid grid-cols-4 rounded-2xl bg-beige/70 p-1 mb-4">
         <span
           aria-hidden="true"
-          className="absolute top-1 bottom-1 left-1 w-[calc((100%-0.5rem)/3)] rounded-xl bg-white shadow-sm transition-transform duration-300 ease-[cubic-bezier(.32,.72,0,1)]"
+          className="absolute top-1 bottom-1 left-1 w-[calc((100%-0.5rem)/4)] rounded-xl bg-white shadow-sm transition-transform duration-300 ease-[cubic-bezier(.32,.72,0,1)]"
           style={{ transform: `translateX(${index * 100}%)` }}
         />
         {TABS.map(t => (
@@ -77,6 +79,7 @@ export default function Agenda({ today, from, to, sessions, pending, blocks, cli
 
       <div key={tab} className="anim-fade">
         {tab === 'gun' && <DayView date={date} today={today} sessions={sessions} pending={pending} blocks={blocks} clients={clients} onDate={d => go(d)} />}
+        {tab === 'kayitlar' && <Records date={date} sessions={sessions} clients={clients} onDate={d => go(d)} />}
         {tab === 'isler' && <Tasks toConfirm={toConfirm} unpaid={unpaid} receipts={receipts} todos={todos} clients={clients} />}
         {tab === 'danisanlar' && <Clients clients={clients} />}
       </div>

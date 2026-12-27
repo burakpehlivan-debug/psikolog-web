@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useRef, useState, useTransition } from 'react'
+import { useCallback, useEffect, useRef, useState, useTransition } from 'react'
 import type { Result } from '@/app/admin/(protected)/ajanda/actions'
 
 export const inputClass =
@@ -25,7 +25,9 @@ export function useAction() {
     })
   }
 
-  return { run, isPending, notice }
+  const dismiss = useCallback(() => setNotice(null), [])
+
+  return { run, isPending, notice, dismiss }
 }
 
 export function Notice({ text }: { text: string | null }) {

@@ -1,6 +1,6 @@
 'use client'
 import { useState } from 'react'
-import { trDate, trTime, whatsappLink, type Client, type Session } from '@/lib/agenda'
+import { money, parseAmount, trDate, trTime, vatOf, whatsappLink, type Client, type Session } from '@/lib/agenda'
 import { deleteSession, saveBlock, saveSession } from '@/app/admin/(protected)/ajanda/actions'
 import { Notice, Sheet, inputClass, primaryClass, useAction } from './ui'
 
@@ -15,13 +15,31 @@ export function SessionSheet({ session, date, clients, onClose }: {
   const { run, isPending, notice } = useAction()
   const [name, setName] = useState(session?.name ?? '')
   const [fee, setFee] = useState(session?.fee?.toString() ?? '')
+  const [vatOn, setVatOn] = useState(session ? session.vat !== null : false)
+  const [vat, setVat] = useState(session?.vat?.toString() ?? '')
   const findClient = (value: string) => clients.find(c => c.name.toLocaleLowerCase('tr') === value.trim().toLocaleLowerCase('tr'))
   const [phone, setPhone] = useState(findClient(session?.name ?? '')?.phone || session?.phone || '')
+
+  // Ücret/KDV değiştiyse "sonrakilere de uygula" seçeneği gösterilir.
+  const known = findClient(name)
+  const baseFee = session ? session.fee : known?.default_fee ?? null
+  const baseVatOn = session ? session.vat !== null : known?.default_vat ?? false
+  const changed = Boolean(session || known) && parseAmount(fee) !== null &&
+    (parseAmount(fee) !== baseFee || vatOn !== baseVatOn)
+
+  function applyFee(value: string, withVat: boolean) {
+    // Elle değiştirilmiş bir KDV tutarı varsa korunur.
+    const manual = vatOn && vat !== '' && parseAmount(vat) !== vatOf(parseAmount(fee))
+    setFee(value)
+    setVatOn(withVat)
+    if (!withVat) setVat('')
+    else if (!manual) setVat(String(vatOf(parseAmount(value))))
+  }
 
   function changeName(value: string) {
     setName(value)
     const match = findClient(value)
-    if (match?.default_fee) setFee(String(match.default_fee))
+    if (match?.default_fee) applyFee(String(match.default_fee), match.default_vat)
     if (match?.phone) setPhone(match.phone)
   }
 
@@ -67,8 +85,8 @@ export function SessionSheet({ session, date, clients, onClose }: {
             <input id="s-time" name="time" type="time" required defaultValue={session ? trTime(session.start_datetime) : ''} className={inputClass} />
           </div>
           <div>
-            <label className={label} htmlFor="s-fee">Ücret (₺)</label>
-            <input id="s-fee" name="fee" inputMode="numeric" value={fee} onChange={e => setFee(e.target.value)} className={inputClass} />
+            <label className={label} htmlFor="s-fee">Ücret (KDV hariç)</label>
+            <input id="s-fee" name="fee" inputMode="numeric" value={fee} onChange={e => applyFee(e.target.value, vatOn)} className={inputClass} />
           </div>
           <div>
             <label className={label} htmlFor="s-kind">Tür</label>
@@ -78,6 +96,26 @@ export function SessionSheet({ session, date, clients, onClose }: {
             </select>
           </div>
         </div>
+        <div className="grid grid-cols-2 gap-3 items-end">
+          <label className="flex items-center gap-3 h-12">
+            <input type="checkbox" name="vat_on" checked={vatOn} onChange={e => applyFee(fee, e.target.checked)} className="w-6 h-6 accent-coffee-dark" />
+            KDV (%20)
+          </label>
+          <div>
+            <label className={label} htmlFor="s-vat">KDV tutarı</label>
+            <input id="s-vat" name="vat" inputMode="numeric" disabled={!vatOn} value={vat} onChange={e => setVat(e.target.value)} className={`${inputClass} disabled:bg-beige/50`} />
+          </div>
+        </div>
+        <p className="flex justify-between text-base text-coffee-dark font-semibold">
+          <span>Toplam</span>
+          <span>{money((parseAmount(fee) ?? 0) + (vatOn ? parseAmount(vat) ?? 0 : 0))}</span>
+        </p>
+        {changed && (
+          <label className="flex items-center gap-3 rounded-lg bg-beige/60 px-3 py-2 text-sm">
+            <input type="checkbox" name="forward" defaultChecked className="w-5 h-5 accent-coffee-dark" />
+            Sonraki randevularda da bu ücret ve KDV geçerli olsun
+          </label>
+        )}
         <div>
           <label className={label} htmlFor="s-phone">Telefon (isteğe bağlı)</label>
           <input id="s-phone" name="phone" type="tel" value={phone} onChange={e => setPhone(e.target.value)} placeholder="05xx xxx xx xx" className={inputClass} />

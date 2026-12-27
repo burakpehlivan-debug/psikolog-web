@@ -38,6 +38,17 @@ export const confirmMessage = (iso: string) =>
 export const phoneOf = (session: Session, clients: Client[]) =>
   clients.find(c => c.id === session.client_id)?.phone || session.phone
 
+export const VAT_RATE = 0.2
+/** Ücret KDV hariçtir; KDV üstüne eklenir. */
+export const vatOf = (fee: number | null) => (fee ? Math.round(fee * VAT_RATE) : 0)
+// "4.800" ve "800,50" gibi yazımlar tam sayıya çevrilir.
+export function parseAmount(value: string): number | null {
+  const raw = value.split(',')[0].replace(/\D/g, '')
+  return raw ? Math.min(Number(raw), 1_000_000) : null
+}
+
+export const totalOf = (s: { fee: number | null; vat: number | null }) => (s.fee ?? 0) + (s.vat ?? 0)
+
 export interface Client {
   id: string
   name: string
@@ -45,6 +56,7 @@ export interface Client {
   age: number | null
   phone: string | null
   default_fee: number | null
+  default_vat: boolean
 }
 
 export interface Session {
@@ -57,6 +69,7 @@ export interface Session {
   end_datetime: string
   status: 'pending' | 'approved' | 'rejected'
   fee: number | null
+  vat: number | null
   confirmed: boolean
   paid: boolean
   receipt_sent: boolean

@@ -2,7 +2,7 @@
 import { revalidatePath } from 'next/cache'
 import { requireAdmin } from '@/lib/auth'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { addDays, phoneDigits, toIso, trDate, type Client } from '@/lib/agenda'
+import { addDays, parseAmount, phoneDigits, toIso, trDate, vatOf, type Client } from '@/lib/agenda'
 
 export type Result = { error?: string; warning?: string }
 export type SessionFlag = 'confirmed' | 'paid' | 'receipt_sent'
@@ -23,10 +23,55 @@ function done(error: { message: string } | null, warning?: string): Result {
 
 const text = (data: FormData, key: string) => String(data.get(key) ?? '').trim().slice(0, 500)
 
-function number(data: FormData, key: string): number | null {
-  const raw = text(data, key).replace(/\D/g, '')
-  return raw ? Math.min(Number(raw), 1_000_000) : null
+const number = (data: FormData, key: string) => parseAmount(text(data, key))
+
+/**
+ * Yeni ücret/KDV o seanstan sonraki ödenmemiş seanslara da uygulanır ve
+ * danışanın varsayılanı en son tarihli seansa göre güncellenir.
+ */
+async function carryForward(admin: ReturnType<typeof createAdminClient>, id: string) {
+  const { data: source, error } = await admin
+    .from('appointments')
+    .select('client_id, kind, start_datetime, fee, vat')
+    .eq('id', id)
+    .single()
+  if (error) return { error, count: 0 }
+  if (!source.client_id || source.fee === null) return { error: null, count: 0 }
+
+  const updated = await admin
+    .from('appointments')
+    .update({ fee: source.fee, vat: source.vat })
+    .eq('client_id', source.client_id)
+    .eq('kind', source.kind)
+    .eq('status', 'approved')
+    .eq('paid', false)
+    .gt('start_datetime', source.start_datetime)
+    .select('id')
+  if (updated.error) return { error: updated.error, count: 0 }
+
+  if (source.kind === 'seans') {
+    const latest = await admin
+      .from('appointments')
+      .select('fee, vat')
+      .eq('client_id', source.client_id)
+      .eq('kind', 'seans')
+      .eq('status', 'approved')
+      .not('fee', 'is', null)
+      .order('start_datetime', { ascending: false })
+      .limit(1)
+      .single()
+    if (latest.data) {
+      const result = await admin
+        .from('clients')
+        .update({ default_fee: latest.data.fee, default_vat: latest.data.vat !== null })
+        .eq('id', source.client_id)
+      if (result.error) return { error: result.error, count: 0 }
+    }
+  }
+  return { error: null, count: updated.data.length }
 }
+
+const carriedNote = (count: number) => (count ? `Sonraki ${count} randevuya da uygulandı.` : undefined)
 
 export async function saveSession(data: FormData): Promise<Result> {
   const admin = await db()
@@ -37,6 +82,8 @@ export async function saveSession(data: FormData): Promise<Result> {
   if (!name || !DATE.test(date) || !TIME.test(time)) return { error: 'Ad, tarih ve saat gerekli.' }
 
   const fee = number(data, 'fee')
+  const vat = data.get('vat_on') === 'on' ? number(data, 'vat') ?? vatOf(fee) : null
+  const forward = data.get('forward') === 'on'
   const kind = text(data, 'kind') === 'ebeveyn' ? 'ebeveyn' : 'seans'
   const online = data.get('online') === 'on'
   const phone = text(data, 'phone') || null
@@ -46,12 +93,12 @@ export async function saveSession(data: FormData): Promise<Result> {
   const key = name.toLocaleLowerCase('tr')
   let client = (clients as Client[]).find(c => c.name.toLocaleLowerCase('tr') === key)
   if (!client) {
-    const { data: created, error } = await admin.from('clients').insert({ name, default_fee: fee, phone }).select().single()
+    const { data: created, error } = await admin.from('clients').insert({ name, default_fee: fee, default_vat: vat !== null, phone }).select().single()
     if (error) return { error: error.message }
     client = created as Client
   } else {
     const changes = {
-      ...(client.default_fee === null && fee !== null ? { default_fee: fee } : {}),
+      ...(client.default_fee === null && fee !== null ? { default_fee: fee, default_vat: vat !== null } : {}),
       ...(phone && phone !== client.phone ? { phone } : {}),
     }
     if (Object.keys(changes).length) {
@@ -61,7 +108,7 @@ export async function saveSession(data: FormData): Promise<Result> {
   }
 
   const contact = phone ?? client.phone
-  const row = { client_id: client.id, name: client.name, fee, kind, online, ...(contact ? { phone: contact } : {}) }
+  const row = { client_id: client.id, name: client.name, fee, vat, kind, online, ...(contact ? { phone: contact } : {}) }
   const repeat = !id && data.get('repeat') === 'on'
   const dates = Array.from({ length: repeat ? 8 : 1 }, (_, i) => addDays(date, i * 7))
   const slot = (d: string) => {
@@ -80,16 +127,35 @@ export async function saveSession(data: FormData): Promise<Result> {
   const { data: clashes } = await clashQuery
   const warning = clashes?.length ? `Kaydedildi. Dikkat: aynı saatte ${clashes.map(c => c.name).join(', ')} var.` : undefined
 
+  const notes = (count: number) => [warning, carriedNote(count)].filter(Boolean).join(' ') || undefined
+
   if (id) {
     const { error } = await admin.from('appointments').update({ ...row, ...slot(date) }).eq('id', id)
-    return done(error, warning)
+    if (error || !forward) return done(error, warning)
+    const carried = await carryForward(admin, id)
+    return done(carried.error, notes(carried.count))
   }
 
   const series_id = repeat ? crypto.randomUUID() : null
-  const { error } = await admin
+  const { data: inserted, error } = await admin
     .from('appointments')
     .insert(dates.map(d => ({ ...row, ...slot(d), series_id, status: 'approved' })))
-  return done(error, warning)
+    .select('id, start_datetime')
+    .order('start_datetime')
+  if (error || !forward) return done(error, warning)
+  const carried = await carryForward(admin, inserted[0].id)
+  // Az önce oluşturulan tekrarlar sayıya katılmaz.
+  return done(carried.error, notes(Math.max(0, carried.count - (inserted.length - 1))))
+}
+
+/** Kayıtlar tablosundan ücret ve KDV düzeltme. */
+export async function saveAmounts(id: string, fee: number | null, vat: number | null, forward: boolean): Promise<Result> {
+  const admin = await db()
+  const clean = (v: number | null) => (v === null || !Number.isFinite(v) ? null : Math.min(Math.max(Math.round(v), 0), 1_000_000))
+  const { error } = await admin.from('appointments').update({ fee: clean(fee), vat: clean(vat) }).eq('id', id)
+  if (error || !forward) return done(error)
+  const carried = await carryForward(admin, id)
+  return done(carried.error, carriedNote(carried.count))
 }
 
 export async function setSessionFlag(id: string, flag: SessionFlag, value: boolean): Promise<Result> {
@@ -131,7 +197,9 @@ export async function decideRequest(id: string, approve: boolean): Promise<Resul
     const client = request?.phone
       ? (clients as Client[] | null)?.find(c => phoneDigits(c.phone!) === phoneDigits(request.phone))
       : undefined
-    if (client) link = { client_id: client.id, fee: client.default_fee }
+    if (client) {
+      link = { client_id: client.id, fee: client.default_fee, vat: client.default_vat && client.default_fee ? vatOf(client.default_fee) : null }
+    }
   }
 
   const { error } = await admin
@@ -192,8 +260,15 @@ export async function deleteTodo(id: string): Promise<Result> {
 
 export async function saveClient(data: FormData): Promise<Result> {
   const admin = await db()
+  const id = text(data, 'id')
   const name = text(data, 'name')
   if (!name) return { error: 'Ad gerekli.' }
+  const fee = number(data, 'default_fee')
+  const default_vat = data.get('default_vat') === 'on'
+
+  const before = await admin.from('clients').select('default_fee, default_vat').eq('id', id).single()
+  if (before.error) return { error: before.error.message }
+
   const { error } = await admin
     .from('clients')
     .update({
@@ -201,8 +276,22 @@ export async function saveClient(data: FormData): Promise<Result> {
       parent_name: text(data, 'parent_name') || null,
       phone: text(data, 'phone') || null,
       age: number(data, 'age'),
-      default_fee: number(data, 'default_fee'),
+      default_fee: fee,
+      default_vat,
     })
-    .eq('id', text(data, 'id'))
-  return done(error)
+    .eq('id', id)
+  if (error) return done(error)
+
+  // Ücret ya da KDV değiştiyse ileri tarihli seanslar da güncellenir.
+  if (fee === null || (fee === before.data.default_fee && default_vat === before.data.default_vat)) return done(null)
+  const future = await admin
+    .from('appointments')
+    .update({ fee, vat: default_vat ? vatOf(fee) : null })
+    .eq('client_id', id)
+    .eq('kind', 'seans')
+    .eq('status', 'approved')
+    .eq('paid', false)
+    .gte('start_datetime', new Date().toISOString())
+    .select('id')
+  return done(future.error, carriedNote(future.data?.length ?? 0))
 }

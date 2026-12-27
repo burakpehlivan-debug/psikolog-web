@@ -6,7 +6,7 @@ import { Notice, Sheet, cardClass, inputClass, primaryClass, useAction } from '.
 
 const FIELDS = [
   { name: 'name', label: 'Ad', mode: 'text' },
-  { name: 'default_fee', label: 'Seans ücreti (₺)', mode: 'numeric' },
+  { name: 'default_fee', label: 'Seans ücreti (KDV hariç)', mode: 'numeric' },
   { name: 'age', label: 'Yaş', mode: 'numeric' },
   { name: 'parent_name', label: 'Veli adı', mode: 'text' },
   { name: 'phone', label: 'Telefon', mode: 'tel' },
@@ -28,7 +28,7 @@ export default function Clients({ clients }: { clients: Client[] }) {
               <span className="block truncate text-text-main">{c.name}</span>
               <span className="block text-xs text-text-soft">{[c.age && `${c.age} yaş`, c.parent_name && `veli: ${c.parent_name}`].filter(Boolean).join(' · ')}</span>
             </span>
-            <span className="text-sm text-text-soft">{c.default_fee ? money(c.default_fee) : '—'}</span>
+            <span className="text-sm text-text-soft">{c.default_fee ? `${money(c.default_fee)}${c.default_vat ? ' + KDV' : ''}` : '—'}</span>
           </button>
         ))}
       </div>
@@ -43,7 +43,11 @@ function ClientSheet({ client, onClose }: { client: Client; onClose: () => void 
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const data = new FormData(e.currentTarget)
-    run(() => saveClient(data), onClose)
+    run(async () => {
+      const result = await saveClient(data)
+      if (result.warning) alert(result.warning)
+      return result
+    }, onClose)
   }
 
   return (
@@ -56,6 +60,11 @@ function ClientSheet({ client, onClose }: { client: Client; onClose: () => void 
             <input id={`c-${f.name}`} name={f.name} inputMode={f.mode} defaultValue={client[f.name] ?? ''} required={f.name === 'name'} className={inputClass} />
           </div>
         ))}
+        <label className="flex items-center gap-3 py-1">
+          <input type="checkbox" name="default_vat" defaultChecked={client.default_vat} className="w-6 h-6 accent-coffee-dark" />
+          KDV'li (%20 eklenir)
+        </label>
+        <p className="text-xs text-text-soft">Ücret ya da KDV değişirse ileri tarihli, ödenmemiş seanslar da güncellenir.</p>
         <Notice text={notice} />
         <button disabled={isPending} className={primaryClass}>Kaydet</button>
       </form>

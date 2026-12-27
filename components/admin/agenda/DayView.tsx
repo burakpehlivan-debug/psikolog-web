@@ -1,7 +1,7 @@
 'use client'
 import { useOptimistic, useState } from 'react'
 import {
-  addDays, confirmMessage, formatDate, money, phoneOf, trDate, trTime, weekStart, whatsappLink,
+  addDays, confirmMessage, formatDate, money, phoneOf, totalOf, trDate, trTime, weekStart, whatsappLink,
   type Block, type Client, type Session,
 } from '@/lib/agenda'
 import { decideRequest, deleteBlock, setSessionFlag } from '@/app/admin/(protected)/ajanda/actions'
@@ -32,7 +32,8 @@ export default function DayView({ date, today, sessions, pending, blocks, client
   const days = Array.from({ length: 7 }, (_, i) => addDays(monday, i))
   const daySessions = list.filter(s => trDate(s.start_datetime) === date)
   const dayBlocks = blocks.filter(b => trDate(b.start_datetime) <= date && trDate(b.end_datetime) >= date)
-  const sum = (rows: Session[]) => rows.reduce((total, r) => total + (r.fee ?? 0), 0)
+  const sum = (rows: Session[]) => rows.reduce((total, r) => total + totalOf(r), 0)
+  const vatSum = (rows: Session[]) => rows.reduce((total, r) => total + (r.vat ?? 0), 0)
   const monthSessions = list.filter(s => trDate(s.start_datetime).slice(0, 7) === date.slice(0, 7))
 
   // Tarih hangi yoldan değişirse değişsin, kayma yönü önceki güne göre belirlenir.
@@ -173,7 +174,10 @@ export default function DayView({ date, today, sessions, pending, blocks, client
                     <span className="block text-xs text-text-soft">{[s.kind === 'ebeveyn' && 'ebeveyn seansı', s.online && 'online'].filter(Boolean).join(' · ')}</span>
                   )}
                 </span>
-                <span className="text-sm text-text-soft">{s.fee ? money(s.fee) : '—'}</span>
+                <span className="text-right text-sm text-text-soft">
+                  <span className="block">{s.fee ? money(totalOf(s)) : '—'}</span>
+                  {s.vat !== null && <span className="block text-xs">KDV dahil</span>}
+                </span>
                 <span aria-hidden="true" className="text-beige-mid">›</span>
               </button>
               <div className="flex flex-wrap gap-2 mt-2">
@@ -190,13 +194,14 @@ export default function DayView({ date, today, sessions, pending, blocks, client
 
       <dl className="mt-4 grid grid-cols-2 gap-3">
         {[
-          ['Gün', sum(daySessions.filter(s => s.paid)), sum(daySessions)],
-          [formatDate(date, { month: 'long' }), sum(monthSessions.filter(s => s.paid)), sum(monthSessions)],
-        ].map(([label, paid, expected]) => (
+          { label: 'Gün', rows: daySessions },
+          { label: formatDate(date, { month: 'long' }), rows: monthSessions },
+        ].map(({ label, rows }) => (
           <div key={label} className={`${cardClass} p-4`} style={{ boxShadow: 'var(--shadow-card)' }}>
             <dt className="text-xs text-text-soft">{label} · ödenen</dt>
-            <dd className="font-serif text-xl text-coffee-dark">{money(Number(paid))}</dd>
-            <dd className="text-xs text-text-soft">toplam {money(Number(expected))}</dd>
+            <dd className="font-serif text-xl text-coffee-dark">{money(sum(rows.filter(s => s.paid)))}</dd>
+            <dd className="text-xs text-text-soft">KDV {money(vatSum(rows.filter(s => s.paid)))}</dd>
+            <dd className="text-xs text-text-soft">genel toplam {money(sum(rows))}</dd>
           </div>
         ))}
       </dl>
@@ -220,7 +225,7 @@ export default function DayView({ date, today, sessions, pending, blocks, client
   )
 }
 
-function Arrow({ label, d, onClick }: { label: string; d: string; onClick: () => void }) {
+export function Arrow({ label, d, onClick }: { label: string; d: string; onClick: () => void }) {
   return (
     <button type="button" aria-label={label} onClick={onClick} className="shrink-0 w-14 h-14 rounded-full bg-white text-coffee-dark flex items-center justify-center" style={{ boxShadow: 'var(--shadow-card)' }}>
       <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">

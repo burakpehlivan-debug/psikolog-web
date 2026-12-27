@@ -1,7 +1,7 @@
 'use client'
 import { useOptimistic } from 'react'
 import {
-  confirmMessage, formatDate, money, phoneOf, trDate, trTime, whatsappLink,
+  confirmMessage, formatDate, money, phoneOf, totalOf, trDate, trTime, whatsappLink,
   type Client, type Session, type Todo,
 } from '@/lib/agenda'
 import { addTodo, deleteTodo, setSessionFlag, setTodo, type SessionFlag } from '@/app/admin/(protected)/ajanda/actions'
@@ -48,7 +48,7 @@ export default function Tasks({ toConfirm, unpaid, receipts, todos, clients }: P
                     {formatDate(trDate(s.start_datetime), { day: 'numeric', month: 'long' })} · {trTime(s.start_datetime)}
                   </span>
                 </span>
-                {s.fee ? <span className="text-sm text-text-soft">{money(s.fee)}</span> : null}
+                {s.fee ? <span className="text-sm text-text-soft">{money(totalOf(s))}</span> : null}
               </div>
               <div className="flex flex-wrap gap-2 mt-2">{actions(s)}</div>
             </div>
