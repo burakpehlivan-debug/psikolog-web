@@ -17,6 +17,9 @@ export const weekStart = (date: string) => addDays(date, -((new Date(`${date}T12
 export const formatDate = (date: string, options: Intl.DateTimeFormatOptions) =>
   new Intl.DateTimeFormat('tr-TR', { ...options, timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`))
 
+export const parseDate = (value?: string | null) =>
+  value && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) ? value : null
+
 export const money = (value: number) => `${value.toLocaleString('tr-TR')} ₺`
 
 export function phoneDigits(phone: string): string {

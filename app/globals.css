@@ -42,6 +42,33 @@ h1, h2, h3, h4 {
   .admin input, .admin select, .admin textarea { font-size: 16px; }
 }
 
+/* Panelde iOS hissi. Yalnızca .admin altında; herkese açık siteyi etkilemez. */
+.admin {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", var(--font-sans);
+  line-height: 1.5;
+  -webkit-tap-highlight-color: transparent;
+}
+.admin button, .admin a, .admin summary, .admin label { touch-action: manipulation; }
+.admin button, .admin a {
+  transition: transform .15s ease, background-color .2s ease, color .2s ease, border-color .2s ease, opacity .2s ease;
+}
+.admin button:active:not(:disabled), .admin a:active { transform: scale(.95); }
+html:has(dialog[open]) { overflow: hidden; }
+
+@keyframes slide-from-right { from { opacity: 0; transform: translateX(32px); } }
+@keyframes slide-from-left { from { opacity: 0; transform: translateX(-32px); } }
+@keyframes fade-up { from { opacity: 0; transform: translateY(8px); } }
+@keyframes sheet-up { from { transform: translateY(100%); } }
+@keyframes fade-in { from { opacity: 0; } }
+.anim-next { animation: slide-from-right .3s cubic-bezier(.32,.72,0,1); }
+.anim-prev { animation: slide-from-left .3s cubic-bezier(.32,.72,0,1); }
+.anim-fade { animation: fade-up .24s ease-out; }
+.admin dialog.sheet[open] { animation: sheet-up .38s cubic-bezier(.32,.72,0,1); overscroll-behavior: contain; }
+.admin dialog.sheet[open]::backdrop { animation: fade-in .3s ease; }
+@media (prefers-reduced-motion: reduce) {
+  .admin *, .admin *::before, .admin *::after { animation: none !important; transition: none !important; }
+}
+
 /* Blog yazı içeriği */
 .post-content p {
   margin-bottom: 1.5rem;

@@ -1,14 +1,12 @@
 'use client'
-import Link from 'next/link'
 import { useOptimistic, useState } from 'react'
 import {
   addDays, confirmMessage, formatDate, money, phoneOf, trDate, trTime, weekStart, whatsappLink,
   type Block, type Client, type Session,
 } from '@/lib/agenda'
 import { decideRequest, deleteBlock, setSessionFlag } from '@/app/admin/(protected)/ajanda/actions'
-import { AskConfirm, Notice, Pill, cardClass, useAction } from './ui'
+import { AskConfirm, Notice, Pill, cardClass, useAction, useSwipe } from './ui'
 import { BlockSheet, SessionSheet } from './Sheets'
-import Pending from './Pending'
 
 interface Props {
   date: string
@@ -17,13 +15,12 @@ interface Props {
   pending: Session[]
   blocks: Block[]
   clients: Client[]
-  monthPaid: number
-  monthExpected: number
+  onDate: (date: string) => void
 }
 
 type Toggle = { id: string; flag: 'confirmed' | 'paid'; value: boolean }
 
-export default function DayView({ date, today, sessions, pending, blocks, clients, monthPaid, monthExpected }: Props) {
+export default function DayView({ date, today, sessions, pending, blocks, clients, onDate }: Props) {
   const { run, isPending, notice } = useAction()
   const [editing, setEditing] = useState<Session | 'new' | null>(null)
   const [blocking, setBlocking] = useState(false)
@@ -35,9 +32,17 @@ export default function DayView({ date, today, sessions, pending, blocks, client
   const days = Array.from({ length: 7 }, (_, i) => addDays(monday, i))
   const daySessions = list.filter(s => trDate(s.start_datetime) === date)
   const dayBlocks = blocks.filter(b => trDate(b.start_datetime) <= date && trDate(b.end_datetime) >= date)
-  const dayPaid = daySessions.filter(s => s.paid).reduce((t, s) => t + (s.fee ?? 0), 0)
-  const dayExpected = daySessions.reduce((t, s) => t + (s.fee ?? 0), 0)
-  const link = (d: string) => `/admin/ajanda?d=${d}`
+  const sum = (rows: Session[]) => rows.reduce((total, r) => total + (r.fee ?? 0), 0)
+  const monthSessions = list.filter(s => trDate(s.start_datetime).slice(0, 7) === date.slice(0, 7))
+
+  // Tarih hangi yoldan değişirse değişsin, kayma yönü önceki güne göre belirlenir.
+  const [shown, setShown] = useState({ date, animation: 'anim-fade', weekAnimation: '' })
+  if (shown.date !== date) {
+    const animation = date > shown.date ? 'anim-next' : 'anim-prev'
+    setShown({ date, animation, weekAnimation: weekStart(shown.date) === monday ? shown.weekAnimation : animation })
+  }
+  const daySwipe = useSwipe(step => onDate(addDays(date, step)))
+  const weekSwipe = useSwipe(step => onDate(addDays(date, step * 7)))
   const upcoming = pending.filter(p => trDate(p.start_datetime) >= today)
   const stale = pending.filter(p => trDate(p.start_datetime) < today)
 
@@ -84,29 +89,57 @@ export default function DayView({ date, today, sessions, pending, blocks, client
         </details>
       )}
 
-      <div className="flex items-center justify-between mb-3">
-        <Link href={link(addDays(date, -7))} aria-label="Önceki hafta" className="px-4 py-2 text-2xl text-coffee-dark">‹</Link>
-        <p className="font-serif text-lg text-coffee-dark">{formatDate(date, { day: 'numeric', month: 'long', weekday: 'long' })}</p>
-        <Link href={link(addDays(date, 7))} aria-label="Sonraki hafta" className="px-4 py-2 text-2xl text-coffee-dark">›</Link>
+      <div className="flex items-center gap-3 mb-3">
+        <Arrow label="Önceki hafta" d="M15 5l-7 7 7 7" onClick={() => onDate(addDays(date, -7))} />
+        <label className="relative flex-1 text-center">
+          <span className="block text-[1.65rem] font-bold leading-tight text-coffee-dark">{formatDate(date, { day: 'numeric', month: 'long' })}</span>
+          <span className="block text-sm text-text-soft">{formatDate(date, { weekday: 'long' })} · {date.slice(0, 4)} ▾</span>
+          <input
+            type="date"
+            aria-label="Tarihe git"
+            value={date}
+            onChange={e => e.target.value && onDate(e.target.value)}
+            onClick={e => { try { e.currentTarget.showPicker() } catch {} }}
+            className="absolute inset-0 w-full h-full opacity-0"
+          />
+        </label>
+        <Arrow label="Sonraki hafta" d="M9 5l7 7-7 7" onClick={() => onDate(addDays(date, 7))} />
       </div>
 
-      <div className="grid grid-cols-7 gap-1 mb-3">
-        {days.map(d => {
-          const count = list.filter(s => trDate(s.start_datetime) === d).length
-          const selected = d === date
-          return (
-            <Link key={d} href={link(d)} className={`relative rounded-xl py-2 text-center ${selected ? 'bg-coffee-dark text-white' : 'bg-white text-text-main'}`}>
-              <span className="block text-[0.7rem] opacity-70">{formatDate(d, { weekday: 'short' })}</span>
-              <span className={`block text-base ${d === today && !selected ? 'text-coffee underline' : ''}`}>{Number(d.slice(8))}</span>
-              <span className="block text-[0.7rem] h-4 opacity-70">{count || ''}</span>
-              <Pending />
-            </Link>
-          )
-        })}
+      <div {...weekSwipe} className="mb-2">
+        <div key={monday} className={`relative grid grid-cols-7 ${shown.weekAnimation}`}>
+          <span
+            aria-hidden="true"
+            className="absolute left-0 top-[1.6rem] w-[calc(100%/7)] flex justify-center transition-transform duration-300 ease-[cubic-bezier(.32,.72,0,1)]"
+            style={{ transform: `translateX(${days.indexOf(date) * 100}%)` }}
+          >
+            <span className="w-11 h-11 rounded-full bg-coffee-dark" />
+          </span>
+          {days.map(d => {
+            const count = list.filter(s => trDate(s.start_datetime) === d).length
+            const selected = d === date
+            return (
+              <button key={d} type="button" onClick={() => onDate(d)} aria-pressed={selected} className="relative flex flex-col items-center">
+                <span className="h-[1.6rem] text-xs text-text-soft">{formatDate(d, { weekday: 'short' })}</span>
+                <span className={`w-11 h-11 flex items-center justify-center text-lg ${selected ? 'text-white font-semibold' : d === today ? 'text-coffee font-bold' : 'text-text-main'}`}>
+                  {Number(d.slice(8))}
+                </span>
+                <span className="h-5 text-xs text-coffee">{count || ''}</span>
+              </button>
+            )
+          })}
+        </div>
       </div>
-      {date !== today && <Link href={link(today)} className="block text-center text-sm text-coffee mb-3">Bugüne dön</Link>}
+      {date !== today && (
+        <div className="flex justify-center mb-3">
+          <button type="button" onClick={() => onDate(today)} className="h-10 rounded-full bg-beige px-5 text-sm text-coffee-dark">Bugüne dön</button>
+        </div>
+      )}
 
       <Notice text={notice} />
+
+      <div {...daySwipe} className="min-h-[45vh]">
+      <div key={date} className={shown.animation}>
 
       {dayBlocks.map(b => (
         <div key={b.id} className="flex items-center gap-3 rounded-2xl bg-beige/70 px-4 py-3 mb-2">
@@ -156,7 +189,10 @@ export default function DayView({ date, today, sessions, pending, blocks, client
       </div>
 
       <dl className="mt-4 grid grid-cols-2 gap-3">
-        {[['Gün', dayPaid, dayExpected], [formatDate(date, { month: 'long' }), monthPaid, monthExpected]].map(([label, paid, expected]) => (
+        {[
+          ['Gün', sum(daySessions.filter(s => s.paid)), sum(daySessions)],
+          [formatDate(date, { month: 'long' }), sum(monthSessions.filter(s => s.paid)), sum(monthSessions)],
+        ].map(([label, paid, expected]) => (
           <div key={label} className={`${cardClass} p-4`} style={{ boxShadow: 'var(--shadow-card)' }}>
             <dt className="text-xs text-text-soft">{label} · ödenen</dt>
             <dd className="font-serif text-xl text-coffee-dark">{money(Number(paid))}</dd>
@@ -165,9 +201,11 @@ export default function DayView({ date, today, sessions, pending, blocks, client
         ))}
       </dl>
 
-      <button onClick={() => setBlocking(true)} className="w-full mt-4 rounded-lg border border-coffee-dark text-coffee-dark py-3">
+      <button onClick={() => setBlocking(true)} className="w-full mt-4 rounded-2xl border border-coffee-dark text-coffee-dark py-3.5">
         İzin / etkinlik ekle
       </button>
+      </div>
+      </div>
 
       <button
         onClick={() => setEditing('new')}
@@ -179,5 +217,15 @@ export default function DayView({ date, today, sessions, pending, blocks, client
       {editing && <SessionSheet session={editing === 'new' ? null : editing} date={date} clients={clients} onClose={() => setEditing(null)} />}
       {blocking && <BlockSheet date={date} onClose={() => setBlocking(false)} />}
     </div>
+  )
+}
+
+function Arrow({ label, d, onClick }: { label: string; d: string; onClick: () => void }) {
+  return (
+    <button type="button" aria-label={label} onClick={onClick} className="shrink-0 w-14 h-14 rounded-full bg-white text-coffee-dark flex items-center justify-center" style={{ boxShadow: 'var(--shadow-card)' }}>
+      <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+        <path d={d} />
+      </svg>
+    </button>
   )
 }

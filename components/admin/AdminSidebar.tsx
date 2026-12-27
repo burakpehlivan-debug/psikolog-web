@@ -24,7 +24,7 @@ export default function AdminSidebar({ email }: { email: string }) {
 
   return (
     <>
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 grid grid-cols-5 bg-white border-t border-beige pb-[env(safe-area-inset-bottom)]">
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 grid grid-cols-5 bg-white/85 backdrop-blur-xl border-t border-beige pb-[env(safe-area-inset-bottom)]">
         {LINKS.filter(l => l.tab).map(l => (
           <Link key={l.href} href={l.href} className={`flex flex-col items-center gap-0.5 py-2 text-[0.68rem] leading-tight ${isActive(pathname, l.href) ? 'text-coffee-dark font-medium' : 'text-coffee-light'}`}>
             <Icon d={l.icon} />

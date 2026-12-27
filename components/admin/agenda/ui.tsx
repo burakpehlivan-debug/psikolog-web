@@ -72,7 +72,7 @@ export function Pill({ checked, on, off, tone, label, onClick }: {
       aria-checked={checked}
       aria-label={label}
       onClick={onClick}
-      className={`h-10 rounded-full border px-3.5 text-sm ${checked ? filled : 'border-beige-mid bg-white text-text-soft'}`}
+      className={`h-11 rounded-full border px-4 text-sm ${checked ? filled : 'border-beige-mid bg-white text-text-soft'}`}
     >
       {checked ? `✓ ${on}` : `○ ${off}`}
     </button>
@@ -81,25 +81,118 @@ export function Pill({ checked, on, off, tone, label, onClick }: {
 
 export function AskConfirm({ href }: { href: string }) {
   return (
-    <a href={href} target="_blank" rel="noreferrer" className="h-10 inline-flex items-center rounded-full border border-green-700 px-3.5 text-sm text-green-800">
+    <a href={href} target="_blank" rel="noreferrer" className="h-11 inline-flex items-center rounded-full border border-green-700 px-4 text-sm text-green-800">
       Teyit iste
     </a>
   )
 }
 
+/** Parmakla sağa/sola kaydırma. Dikey kaydırma tarayıcıda kalır (touch-action: pan-y). */
+export function useSwipe(onSwipe: (step: 1 | -1) => void) {
+  const start = useRef<{ x: number; y: number; id: number } | null>(null)
+  const dragging = useRef(false)
+  const swiped = useRef(false)
+
+  function release(element: HTMLElement) {
+    start.current = null
+    dragging.current = false
+    element.style.transition = 'transform .28s cubic-bezier(.32,.72,0,1)'
+    element.style.transform = ''
+  }
+
+  return {
+    style: { touchAction: 'pan-y' },
+    onPointerDown(e: React.PointerEvent<HTMLElement>) {
+      swiped.current = false
+      if (e.isPrimary && e.button === 0) start.current = { x: e.clientX, y: e.clientY, id: e.pointerId }
+    },
+    onPointerMove(e: React.PointerEvent<HTMLElement>) {
+      const from = start.current
+      if (!from || e.pointerId !== from.id) return
+      const dx = e.clientX - from.x
+      const dy = e.clientY - from.y
+      if (!dragging.current) {
+        if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) start.current = null
+        if (Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(dy) * 1.4) return
+        dragging.current = true
+        e.currentTarget.setPointerCapture(e.pointerId)
+      }
+      e.currentTarget.style.transition = 'none'
+      e.currentTarget.style.transform = `translateX(${dx * 0.55}px)`
+    },
+    onPointerUp(e: React.PointerEvent<HTMLElement>) {
+      const from = start.current
+      if (!from || !dragging.current) { start.current = null; return }
+      const dx = e.clientX - from.x
+      swiped.current = true
+      release(e.currentTarget)
+      if (Math.abs(dx) > 55) onSwipe(dx < 0 ? 1 : -1)
+    },
+    onPointerCancel(e: React.PointerEvent<HTMLElement>) {
+      release(e.currentTarget)
+    },
+    // Kaydırmanın sonunda altta kalan düğmeye yanlışlıkla basılmasın.
+    onClickCapture(e: React.MouseEvent) {
+      if (!swiped.current) return
+      swiped.current = false
+      e.preventDefault()
+      e.stopPropagation()
+    },
+  }
+}
+
+const SPRING = 'transform .24s cubic-bezier(.32,.72,0,1)'
+
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
+  const dragFrom = useRef<number | null>(null)
   useEffect(() => { if (!ref.current?.open) ref.current?.showModal() }, [])
+
+  function move(offset: string, transition = SPRING) {
+    if (!ref.current) return
+    ref.current.style.transition = transition
+    ref.current.style.transform = offset
+  }
+
+  function close() {
+    move('translateY(100%)')
+    setTimeout(onClose, 200)
+  }
+
+  function endDrag(distance: number) {
+    dragFrom.current = null
+    if (distance > 90) close()
+    else move('')
+  }
 
   return (
     <dialog
       ref={ref}
       onClose={onClose}
-      className="m-0 mt-auto w-full max-w-xl max-h-[92dvh] mx-auto rounded-t-2xl bg-cream p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] backdrop:bg-black/40"
+      className="sheet m-0 mt-auto w-full max-w-xl max-h-[92dvh] mx-auto rounded-t-3xl bg-cream px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] backdrop:bg-black/35"
     >
-      <div className="flex items-center justify-between mb-4">
-        <h2 className="font-serif text-lg text-coffee-dark">{title}</h2>
-        <button type="button" onClick={onClose} className="text-text-soft text-sm px-2 py-1">Kapat</button>
+      <div
+        className="sticky top-0 z-10 -mx-5 px-5 pt-2 pb-3 bg-cream cursor-grab"
+        style={{ touchAction: 'none' }}
+        onPointerDown={e => {
+          if ((e.target as HTMLElement).closest('button')) return
+          dragFrom.current = e.clientY
+          e.currentTarget.setPointerCapture(e.pointerId)
+        }}
+        onPointerMove={e => {
+          if (dragFrom.current === null) return
+          const distance = e.clientY - dragFrom.current
+          if (distance < 6) return
+          move(`translateY(${distance}px)`, 'none')
+        }}
+        onPointerUp={e => dragFrom.current !== null && endDrag(e.clientY - dragFrom.current)}
+        onPointerCancel={() => endDrag(0)}
+      >
+        <span aria-hidden="true" className="block w-10 h-1.5 rounded-full bg-beige-mid mx-auto mb-3" />
+        <div className="flex items-center justify-between">
+          <h2 className="font-serif text-xl text-coffee-dark">{title}</h2>
+          <button type="button" onClick={close} className="h-9 rounded-full bg-beige px-4 text-sm text-coffee-dark">Kapat</button>
+        </div>
       </div>
       {children}
     </dialog>
